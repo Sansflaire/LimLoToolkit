@@ -118,6 +118,18 @@ internal sealed class KeyboundTyper
     public int BackspacesSent { get; private set; }
     /// <summary>Characters that had to go as bare text (no key on this layout produces them).</summary>
     public int TextOnlyChars { get; private set; }
+    /// <summary>Don't-type casts seen starting.</summary>
+    public int GazeHolds { get; private set; }
+    /// <summary>Half-typed words submitted as-is because a don't-type cast was about to go off.</summary>
+    public int LastCallSubmits { get; private set; }
+    /// <summary>Words abandoned mid-way for the wall prompt (Safety only).</summary>
+    public int WallSwitches { get; private set; }
+    /// <summary>
+    /// Words whose plate vanished while being typed — killed by another player, or gone some other
+    /// way — and the characters typed into them for nothing.
+    /// </summary>
+    public int TargetsLost { get; private set; }
+    public int CharsLost { get; private set; }
 
     public KeyboundTyper(Configuration config) => _config = config;
 
@@ -185,7 +197,7 @@ internal sealed class KeyboundTyper
         var gaze = snap.Casts.FirstOrDefault(c => HoldDuringCasts.Contains(c.Name));
         if (gaze != null)
         {
-            if (_gazeSeenAt < 0) { _gazeSeenAt = now; Plugin.Log.Information($"[Keybound] {gaze.Name} started"); }
+            if (_gazeSeenAt < 0) { _gazeSeenAt = now; GazeHolds++; Plugin.Log.Information($"[Keybound] {gaze.Name} started"); }
             HoldingFor = gaze.Name;
             _holdUntil = now + HoldAfterCastMs;
             _gazeFiresAt = _gazeSeenAt + GazeCastMs;
@@ -206,6 +218,7 @@ internal sealed class KeyboundTyper
             if (_pending?.Kind != PendingKind.Submit)
             {
                 Plugin.Log.Information($"[Keybound] {gaze.Name} about to fire — submitting '{typed}' as-is");
+                LastCallSubmits++;
                 Submit(typed, now);
             }
             return;
@@ -223,6 +236,12 @@ internal sealed class KeyboundTyper
             {
                 // Wrong text in the bar: a stray key, a plate that died under us, or a word we
                 // gave up on. Clear it rather than submit it.
+                if (Target != null && typed.Length > 0 && snap.Words.All(w => w.Text != Target))
+                {
+                    TargetsLost++;
+                    CharsLost += typed.Length;
+                    Target = null;
+                }
                 Backspace(typed, now);
                 return;
             }
@@ -232,6 +251,7 @@ internal sealed class KeyboundTyper
             if (_config.KeyboundTargeting == KeyboundTargeting.Safety && Pick(words) is { } best && best.Text != match.Text && ShouldSwitch(match, best, typed.Length))
             {
                 Plugin.Log.Information($"[Keybound] wall up — dropping '{match.Text}' for '{best.Text}'");
+                WallSwitches++;
                 _blacklist[match.Text] = now + 1500;   // so the backspaced prefix isn't re-matched
                 Backspace(typed, now);
                 return;

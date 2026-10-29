@@ -45,9 +45,6 @@ internal sealed unsafe class KeyboundScoreboard
     private const int ScoreInRecord = 0x30;
     private const int MaxPlayers = 8;
 
-    /// <summary>Matches kept in the history file; at 51 the oldest goes.</summary>
-    public const int MaxMatches = 50;
-
     private readonly byte[] _buf = new byte[FirstRecord + RecordSize * MaxPlayers];
     private readonly Dictionary<ulong, string> _names = new();
     private readonly string _namesPath;
@@ -74,8 +71,9 @@ internal sealed unsafe class KeyboundScoreboard
     /// Re-reads the table. Returns true when it now holds a NEW match's results, which are also
     /// appended to the history file. The first read only takes a baseline, so results that were
     /// already there when reading started (the previous session's match) are never saved twice.
+    /// <paramref name="takeStats"/> is asked for the match's statistics only when one is saved.
     /// </summary>
-    public bool Refresh(int wordsSubmitted)
+    public bool Refresh(int wordsSubmitted, Func<object?> takeStats)
     {
         var live = ReadLive();
         bool first = !_baselineTaken;
@@ -90,7 +88,7 @@ internal sealed unsafe class KeyboundScoreboard
             if (!first)
             {
                 Plugin.Log.Information("[Keybound] new results: " + string.Join(", ", live.Select(e => $"{e.Name} {e.Score}")));
-                Save(live, wordsSubmitted);
+                Save(live, wordsSubmitted, takeStats());
                 return true;
             }
             return false;
@@ -199,8 +197,13 @@ internal sealed unsafe class KeyboundScoreboard
 
     // ── History ──────────────────────────────────────────────────────────────
 
-    /// <summary>One line per finished match: when, the four players and their scores, your rank.</summary>
-    private void Save(List<KeyboundScore> board, int wordsSubmitted)
+    /// <summary>
+    /// One line per finished match: when, the players and their scores, your rank, and — when the
+    /// match was tracked — <see cref="KeyboundMatchTracker"/>'s statistics under <c>stats</c>.
+    /// Append-only: every match is kept (Sansflaire, 2026-10-29). A line with stats is ~3 KB, so
+    /// a thousand matches is a few megabytes.
+    /// </summary>
+    private void Save(List<KeyboundScore> board, int wordsSubmitted, object? stats)
     {
         try
         {
@@ -211,30 +214,15 @@ internal sealed unsafe class KeyboundScoreboard
                 myRank,
                 wordsSubmittedThisSession = wordsSubmitted,
                 players = board.Select((e, i) => new { rank = i + 1, name = e.Name, score = e.Score, me = e.IsMe }),
+                stats,
             };
             Directory.CreateDirectory(Path.GetDirectoryName(_historyPath)!);
             File.AppendAllText(_historyPath, JsonConvert.SerializeObject(entry) + "\n");
-            Trim();
             SavedThisSession++;
         }
         catch (Exception ex)
         {
             Plugin.Log.Warning($"[Keybound] could not save the match: {ex.Message}");
         }
-    }
-
-    /// <summary>
-    /// Drops the oldest lines so at most <see cref="MaxMatches"/> remain. The file is tiny (one
-    /// ~300-byte line per match), so read-all is fine; it's rewritten atomically.
-    /// </summary>
-    private void Trim()
-    {
-        var lines = File.ReadAllLines(_historyPath).Where(l => l.StartsWith('{')).ToList();
-        if (lines.Count <= MaxMatches) return;
-        int drop = lines.Count - MaxMatches;
-        var tmp = _historyPath + ".tmp";
-        File.WriteAllLines(tmp, lines.Skip(drop));
-        File.Move(tmp, _historyPath, overwrite: true);
-        Plugin.Log.Information($"[Keybound] trimmed {drop} oldest match(es) — {MaxMatches} kept");
     }
 }

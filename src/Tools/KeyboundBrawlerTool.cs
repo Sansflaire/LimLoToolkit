@@ -48,6 +48,7 @@ public sealed class KeyboundBrawlerTool : ITool
     private readonly Configuration _config;
     private readonly KeyboundTyper _typer;
     private readonly KeyboundScoreboard _scores;
+    private readonly KeyboundMatchTracker _match = new();
 
     private long _lastTickAt;
     private long _minigameSeenAt = -ScoreWindowMs;
@@ -68,7 +69,8 @@ public sealed class KeyboundBrawlerTool : ITool
 
         // The registry stops ticking a disabled tool, so a typer armed before the tool was
         // switched off would come back armed. Coming back is a fresh start.
-        if (_lastTickAt != 0 && now - _lastTickAt > TickGapMs && _typer.Armed)
+        bool resumed = _lastTickAt == 0 || now - _lastTickAt > TickGapMs;
+        if (_lastTickAt != 0 && resumed && _typer.Armed)
             _typer.Disarm();
         _lastTickAt = now;
 
@@ -83,8 +85,14 @@ public sealed class KeyboundBrawlerTool : ITool
         bool wasInMatch = _inMatchInstance;
         _inMatchInstance = Plugin.ClientState.TerritoryType == MatchTerritory;
 
+        // A new match's statistics start on the way in. Loaded (or switched on) part-way through
+        // one, the stats are still kept, flagged as joined late.
+        if (_inMatchInstance && (!wasInMatch || !_match.Active))
+            _match.Begin(_typer, joinedLate: resumed);
+
         // "Always enable when minigame starts": arm on the way IN to the match instance, so a
-        // Stop pressed during the match still sticks until the next one.
+        // Stop pressed during the match still sticks until the next one. A plugin reload
+        // mid-match counts as coming in, so an update never leaves a match untyped.
         if (_inMatchInstance && !wasInMatch && _config.KeyboundAutoStart && !_typer.Armed)
         {
             if (_conflict)
@@ -97,13 +105,14 @@ public sealed class KeyboundBrawlerTool : ITool
         }
 
         _typer.Tick();
+        _match.Tick(_typer, _config);
 
         var snap = _typer.Last;
         if (snap.WordsVisible || snap.InputVisible) _minigameSeenAt = now;
         if (now - _minigameSeenAt < ScoreWindowMs && now >= _nextScoreAt)
         {
             _nextScoreAt = now + ScoreRefreshMs;
-            _scores.Refresh(_typer.WordsSubmitted);
+            _scores.Refresh(_typer.WordsSubmitted, () => _match.TakeResult(_typer));
         }
     }
 
@@ -259,8 +268,8 @@ public sealed class KeyboundBrawlerTool : ITool
             ImGui.EndTable();
         }
         UiHelpers.HelpMarker(
-            $"Each finished match is saved to {_scores.HistoryPath} — the newest " +
-            $"{KeyboundScoreboard.MaxMatches} are kept ({_scores.SavedThisSession} saved this session).");
+            $"Every finished match is saved to {_scores.HistoryPath}, with your speed, targeting " +
+            $"mode and settings for it. Nothing is ever deleted ({_scores.SavedThisSession} saved this session).");
         ImGui.Spacing();
     }
 
