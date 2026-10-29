@@ -93,7 +93,8 @@ record, never hard-coded):
          +0x30 u32  score
 ```
 
-It is rewritten ~24 s after the match UI closes, so it is never live. The minigame UI also
+It is rewritten as the results window (`KTGResult`) opens — 0.3 s after it in the 03:46
+match on 2026-10-29 — so it is never live. The minigame UI also
 disappears for 10+ s between stages, so "UI gone" does not mean "match over" — the results
 table changing is the only reliable end-of-match signal. Names are matched from the object table
 on `Character.ContentId` while the players are around and cached to
@@ -102,3 +103,26 @@ on `Character.ContentId` while the players are around and cached to
 The tool reads it only while the minigame is on screen and for two minutes after, and appends
 each new result to `keybound-history.jsonl` — append-only, every match kept, with
 `KeyboundMatchTracker`'s per-match statistics under `stats`.
+
+## Auto-requeue
+
+Recorded 2026-10-29 03:37–03:46 from a manual queue, with a temporary hook on
+`AtkUnitBase.FireCallback` plus the addon lifecycle, then verified end to end 03:49–03:58.
+
+| Step | What the game does | What the tool sends |
+|---|---|---|
+| Register | Interacting with the **Keybound Registrar** (EventNpc base ID 1058751, Keybound Square, territory 1360) opens `KTGEnterDialogue` directly; no `Talk` first | callback `[Int 0]`, close; `InDutyQueue` sets |
+| Queue pop | `ContentsFinderConfirm` | Commence = `[Int 8]`, close |
+| Results | `KTGResult`, at the end of the match | close = `[Int -1]`, close; leaves the duty the same frame |
+
+The results are closed only after the scoreboard has saved the match (or after 15 s), because
+the score table is written as that window opens. The tool never moves the player: the
+Registrar must be within 5 yalms (it answered from 2.8). Each window is pressed 0.7 s after it
+appears; talking to the Registrar is tried at most 3 times without a window before it stops.
+
+## MGC
+
+The event currency: "You obtain 350 MGC." after every match. Item **52322**, looked up by name
+at runtime. It is not in the `Currency` inventory container, so anything that lists that
+container (the Brain's `/player/currency`) misses it; the count comes from
+`InventoryManager.GetInventoryItemCount`.

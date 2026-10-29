@@ -112,14 +112,23 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Which plate the typer goes for first.</summary>
     public Tools.KeyboundTargeting KeyboundTargeting { get; set; } = Tools.KeyboundTargeting.Safety;
 
+    /// <summary>
+    /// Keybound Brawler: re-register with the Keybound Registrar, accept the queue and close the
+    /// results, match after match. Off by default (automation).
+    /// </summary>
+    public bool KeyboundAutoRequeue { get; set; }
+
+    // Defaults are a fast human typist (~100 WPM): ~110 ms a key with a ±40 ms spread, and
+    // ~350 ms to read a new word before typing it (Sansflaire, 2026-10-29).
+
     /// <summary>Base delay between typed keys, in milliseconds.</summary>
-    public int KeyboundCharDelayMs { get; set; } = 90;
+    public int KeyboundCharDelayMs { get; set; } = 110;
 
     /// <summary>Random ± spread added to every key delay, in milliseconds.</summary>
-    public int KeyboundJitterMs { get; set; } = 30;
+    public int KeyboundJitterMs { get; set; } = 40;
 
     /// <summary>Pause after a new word is picked before its first key, in milliseconds.</summary>
-    public int KeyboundReactionMs { get; set; } = 250;
+    public int KeyboundReactionMs { get; set; } = 350;
 
     // --- Enemy Vision (Occult Crescent) ---
 

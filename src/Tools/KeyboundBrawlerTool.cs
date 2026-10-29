@@ -45,10 +45,15 @@ public sealed class KeyboundBrawlerTool : ITool
 
     private bool _inMatchInstance;
 
+    /// <summary>A fresh config, for the Defaults button's values.</summary>
+    private static readonly Configuration Defaults = new();
+
     private readonly Configuration _config;
     private readonly KeyboundTyper _typer;
     private readonly KeyboundScoreboard _scores;
     private readonly KeyboundMatchTracker _match = new();
+    private readonly KeyboundRequeue _requeue;
+    private readonly KeyboundTokens _tokens = new();
 
     private long _lastTickAt;
     private long _minigameSeenAt = -ScoreWindowMs;
@@ -60,6 +65,7 @@ public sealed class KeyboundBrawlerTool : ITool
     {
         _config = config;
         _typer  = new KeyboundTyper(config);
+        _requeue = new KeyboundRequeue(config);
         _scores = new KeyboundScoreboard(Plugin.PluginInterface.GetPluginConfigDirectory());
     }
 
@@ -108,6 +114,8 @@ public sealed class KeyboundBrawlerTool : ITool
 
         _typer.Tick();
         _match.Tick(_typer, _config);
+        if (!_conflict) _requeue.Tick(_scores.SavedThisSession);
+        _tokens.Tick();
 
         var snap = _typer.Last;
         if (snap.WordsVisible || snap.InputVisible) _minigameSeenAt = now;
@@ -241,6 +249,8 @@ public sealed class KeyboundBrawlerTool : ITool
 
         if (_typer.LastError is { } err)
             UiHelpers.ColoredWrapped(UiHelpers.Bad, $"Last stop: {err}");
+        if (_tokens.Count >= 0)
+            UiHelpers.Colored(UiHelpers.Accent, $"{KeyboundTokens.Name}: {_tokens.Count:N0}");
         ImGui.Spacing();
     }
 
@@ -337,6 +347,24 @@ public sealed class KeyboundBrawlerTool : ITool
             "Starts typing every time you enter a Keybound Brawler match, whether or not you left " +
             "it on. Pressing Stop during a match still stops it until the next match.");
 
+        var requeue = _config.KeyboundAutoRequeue;
+        if (ImGui.Checkbox("Auto-requeue###limlo-keybound-requeue", ref requeue))
+        {
+            _config.KeyboundAutoRequeue = requeue;
+            _requeue.Reset();
+            Plugin.SaveConfiguration();
+        }
+        UiHelpers.HelpMarker(
+            "While you stand by the Keybound Registrar in Keybound Square: talks to it and registers, " +
+            "accepts the queue when it pops, and closes the results when the match ends. It never " +
+            "moves you — walk to the Registrar first.");
+        if (_config.KeyboundAutoRequeue)
+        {
+            ImGui.SameLine();
+            UiHelpers.Colored(_requeue.LastError != null ? UiHelpers.Bad : UiHelpers.Dim, _requeue.Status);
+            if (_requeue.LastError is { } rerr) UiHelpers.ColoredWrapped(UiHelpers.Bad, $"Auto-requeue stopped: {rerr}");
+        }
+
         if (ImGui.RadioButton("Safety", _config.KeyboundTargeting == KeyboundTargeting.Safety))
         {
             _config.KeyboundTargeting = KeyboundTargeting.Safety;
@@ -361,6 +389,18 @@ public sealed class KeyboundBrawlerTool : ITool
         UiHelpers.HelpMarker("Random spread added to every key delay.");
         IntSlider("Reaction", () => _config.KeyboundReactionMs, v => _config.KeyboundReactionMs = v, 0, 1500);
         UiHelpers.HelpMarker("Pause after picking a new word before its first key.");
+
+        if (ImGui.Button("Defaults###limlo-keybound-defaults"))
+        {
+            _config.KeyboundCharDelayMs = Defaults.KeyboundCharDelayMs;
+            _config.KeyboundJitterMs = Defaults.KeyboundJitterMs;
+            _config.KeyboundReactionMs = Defaults.KeyboundReactionMs;
+            Plugin.SaveConfiguration();
+        }
+        UiHelpers.HelpMarker(
+            $"Sets the three sliders back to a fast human typist: {Defaults.KeyboundCharDelayMs} ms a key, " +
+            $"±{Defaults.KeyboundJitterMs} ms, {Defaults.KeyboundReactionMs} ms reaction (about 100 words a " +
+            "minute). Targeting and auto-start are left as they are.");
     }
 
     private static void IntSlider(string label, Func<int> get, Action<int> set, int min, int max)
