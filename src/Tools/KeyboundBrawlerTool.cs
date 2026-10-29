@@ -381,7 +381,18 @@ public sealed class KeyboundBrawlerTool : ITool
         }
         UiHelpers.HelpMarker("The primary target (the boss, in the boss stage) first, then the closest enemy.");
 
-        IntSlider("Key delay", () => _config.KeyboundCharDelayMs, v => _config.KeyboundCharDelayMs = v, 20, 400);
+        var verify = _config.KeyboundVerifyKeys;
+        if (ImGui.Checkbox("Wait for each letter###limlo-keybound-verify", ref verify))
+        {
+            _config.KeyboundVerifyKeys = verify;
+            Plugin.SaveConfiguration();
+        }
+        UiHelpers.HelpMarker(
+            "On: each letter waits until the input bar shows it before the next is sent. Off: letters " +
+            "go back to back. Either way the first letter is checked (it proves the bar is open), a " +
+            "letter is checked whenever the bar has lost focus, and Enter waits for the whole word.");
+
+        IntSlider("Key delay",() => _config.KeyboundCharDelayMs, v => _config.KeyboundCharDelayMs = v, 20, 400);
         UiHelpers.HelpMarker(
             "Time between keys. Each key waits for the bar to show it before the next is sent, so " +
             "the real rate can only be slower than this, never faster.");

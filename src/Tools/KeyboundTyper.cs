@@ -95,6 +95,9 @@ internal sealed class KeyboundTyper
     private bool _submitRetried;
     /// <summary>The current word's last-call submit is already counted (an Enter retry re-enters that branch).</summary>
     private bool _lastCallCounted;
+    /// <summary>Unverified mode: the part of the target already sent, which the bar may not show yet.</summary>
+    private string _blindSent = string.Empty;
+    private long _blindDoneAt;
     private int _consecutiveFailures;
     private bool _flushTried;
     private int _wordFailures;
@@ -170,6 +173,7 @@ internal sealed class KeyboundTyper
         _openAttempts = 0;
         _submitRetried = false;
         _lastCallCounted = false;
+        _blindSent = string.Empty;
     }
 
     /// <summary>Framework tick. Reads the UI every frame (cheap) and acts only while armed and in play.</summary>
@@ -289,8 +293,29 @@ internal sealed class KeyboundTyper
             }
         }
 
-        char c = Target![typed.Length];
-        bool first = typed.Length == 0;
+        // Unverified mode sends the next letter without waiting for the bar to show the last one,
+        // so the bar can lag behind what was sent. Continue from what was sent while the bar is
+        // still a prefix of it; anything else (a dropped or stray key) restarts from the bar.
+        int at = typed.Length;
+        bool verify = _config.KeyboundVerifyKeys;
+        if (!verify)
+        {
+            if (_blindSent.Length > typed.Length && _blindSent.StartsWith(typed, StringComparison.Ordinal)
+                && Target!.StartsWith(_blindSent, StringComparison.Ordinal))
+                at = _blindSent.Length;
+            else
+                _blindSent = typed;
+
+            if (at >= Target!.Length)
+            {
+                // Everything is sent; Enter still waits for the bar to read the whole word back.
+                if (now - _blindDoneAt > EchoTimeoutMs) _blindSent = typed;
+                return;
+            }
+        }
+
+        char c = Target![at];
+        bool first = at == 0;
 
         // Letters go as real key presses, which would fire keybinds (W = walk forward) if no text
         // input had focus. So open the bar first rather than probing with a letter.
@@ -303,9 +328,21 @@ internal sealed class KeyboundTyper
             return;
         }
         if (first) _firstCharTries++;
+        // Unverified mode still verifies the first letter (it proves the bar opened) and any
+        // letter sent while no text input has focus (that is where a key would go astray).
+        bool blind = !verify && !first && IsTextInputActive();
         if (!TypeChar(c)) return;
         CharsSent++;
-        _pending = new Pending(PendingKind.Char, typed + c, typed.Length, now + (first ? FirstCharRetryMs : EchoTimeoutMs));
+        if (blind)
+        {
+            _blindSent = Target[..(at + 1)];
+            if (_blindSent.Length == Target.Length) _blindDoneAt = now;
+        }
+        else
+        {
+            _blindSent = string.Empty;
+            _pending = new Pending(PendingKind.Char, Target[..(at + 1)], at, now + (first ? FirstCharRetryMs : EchoTimeoutMs));
+        }
         _nextActionAt = now + Delay();
     }
 

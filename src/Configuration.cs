@@ -118,6 +118,13 @@ public sealed class Configuration : IPluginConfiguration
     /// </summary>
     public bool KeyboundAutoRequeue { get; set; }
 
+    /// <summary>
+    /// Keybound Brawler: wait for the input bar to show each letter before sending the next.
+    /// Off sends letters back to back; the first letter, any letter sent while no text input has
+    /// focus, and Enter (which waits for the whole word) are still checked.
+    /// </summary>
+    public bool KeyboundVerifyKeys { get; set; } = true;
+
     // Defaults are a fast human typist (~100 WPM): ~110 ms a key with a ±40 ms spread, and
     // ~350 ms to read a new word before typing it (Sansflaire, 2026-10-29).
 

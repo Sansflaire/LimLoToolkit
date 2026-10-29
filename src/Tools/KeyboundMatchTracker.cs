@@ -40,9 +40,9 @@ internal sealed class KeyboundMatchTracker
             t.LastCallSubmits, t.WallSwitches, t.TargetsLost, t.CharsLost);
     }
 
-    private readonly record struct Settings(int KeyDelayMs, int JitterMs, int ReactionMs)
+    private readonly record struct Settings(int KeyDelayMs, int JitterMs, int ReactionMs, bool VerifyKeys)
     {
-        public static Settings Of(Configuration c) => new(c.KeyboundCharDelayMs, c.KeyboundJitterMs, c.KeyboundReactionMs);
+        public static Settings Of(Configuration c) => new(c.KeyboundCharDelayMs, c.KeyboundJitterMs, c.KeyboundReactionMs, c.KeyboundVerifyKeys);
     }
 
     public bool Active { get; private set; }
@@ -183,7 +183,7 @@ internal sealed class KeyboundMatchTracker
                     : _modeMs[0] >= armed * 0.9 ? "Safety"
                     : _modeMs[1] >= armed * 0.9 ? "Boss"
                     : "mixed";
-        object? Set(Settings? x) => x is { } v ? new { keyDelayMs = v.KeyDelayMs, jitterMs = v.JitterMs, reactionMs = v.ReactionMs } : null;
+        object? Set(Settings? x) => x is { } v ? new { keyDelayMs = v.KeyDelayMs, jitterMs = v.JitterMs, reactionMs = v.ReactionMs, verifyKeys = v.VerifyKeys } : null;
 
         return new
         {
