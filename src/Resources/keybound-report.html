@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keybound Brawler Stats</title>
+<style>
+/* Layout: one column of cards; summary tiles, then one question per card. */
+:root {
+  --bg: #f3f5f2; --panel: #ffffff; --line: #d9ded8; --fg: #1c231e; --muted: #5d6a61;
+  --mako: #1f9e6e; --boss: #c2572b; --mixed: #7a62b8; --unrec: #9aa59d; --other: #b8c2bb;
+  --good: #1b7f52; --bad: #b3372b;
+  --sans: "Segoe UI", system-ui, sans-serif; --num: "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111613; --panel: #19201c; --line: #2b352f; --fg: #e3e9e4; --muted: #94a199;
+    --mako: #3fd49a; --boss: #ef8a5c; --mixed: #a993e6; --unrec: #6b766e; --other: #46524a;
+    --good: #4fcf8d; --bad: #ef6a5c; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--sans); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; display: grid; gap: 18px; }
+h1 { font-size: 26px; margin: 0; font-weight: 600; }
+h2 { font-size: 16px; margin: 0 0 2px; font-weight: 600; }
+.lede { color: var(--muted); margin: 4px 0 0; max-width: 75ch; }
+.note { color: var(--muted); font-size: 12.5px; margin: 0 0 10px; max-width: 90ch; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.tile .k { color: var(--muted); font-size: 12px; }
+.tile .v { font: 600 24px var(--num); font-variant-numeric: tabular-nums; }
+.tile .s { color: var(--muted); font-size: 12px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 18px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--muted); font: 11px var(--sans); }
+.axis line, .axis path { stroke: var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.verdict { font-size: 13.5px; margin: 8px 0 0; }
+.verdict b { font-family: var(--num); }
+.empty { color: var(--muted); font-style: italic; padding: 24px 0; }
+.tablebox { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+.pill { display: inline-block; padding: 0 7px; border-radius: 9px; font-size: 11.5px; color: #fff; }
+#tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.18); display: none; z-index: 9; max-width: 280px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Keybound Brawler Stats</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <section class="tiles" id="tiles"></section>
+
+  <section class="card">
+    <h2>Your score, match by match</h2>
+    <p class="note">Bars are your score, coloured by targeting mode. Grey dots are the other players in that match.</p>
+    <div id="scores"></div>
+    <div class="legend" id="modeLegend"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Do stronger groups slow you down?</h2>
+      <p class="note">Each dot is a match: everyone else's combined score against how many words you typed. If other players take words from you, the dots fall to the right.</p>
+      <div id="othersWords"></div>
+      <p class="verdict" id="othersWordsV"></p>
+    </section>
+    <section class="card">
+      <h2>Does the best rival cut into your score?</h2>
+      <p class="note">The highest other score in each match against yours.</p>
+      <div id="bestScore"></div>
+      <p class="verdict" id="bestScoreV"></p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Safety vs Boss</h2>
+    <p class="note" id="modeNote"></p>
+    <div class="tablebox"><table id="modeTable"></table></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Speed against key delay</h2>
+      <p class="note">Words per minute of play against the key-delay setting, tracked matches only.</p>
+      <div id="delaySpeed"></div>
+    </section>
+    <section class="card">
+      <h2>Words taken by other players</h2>
+      <p class="note">Words whose enemy died while you were typing them, per tracked match, against everyone else's combined score.</p>
+      <div id="lost"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Every match</h2>
+    <p class="note" id="tableNote"></p>
+    <div class="tablebox"><table id="matchTable"></table></div>
+  </section>
+</div>
+<div id="tip"></div>
+
+<script>
+const MATCHES = /*MATCHES*/[];
+const PLAYERS = /*PLAYERS*/[];
+const GENERATED = /*GENERATED*/"";
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const MODE_COLOR = { Safety: '--mako', Boss: '--boss', mixed: '--mixed', off: '--unrec', unrecorded: '--unrec', 'pre-modes': '--unrec' };
+const modeColor = m => css(MODE_COLOR[m] || '--unrec');
+const fmt = n => n == null ? '—' : Math.round(n).toLocaleString('en');
+const fmt1 = n => n == null ? '—' : n.toLocaleString('en', { maximumFractionDigits: 1 });
+const pct = n => n == null ? '—' : (n * 100).toFixed(1) + '%';
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const NS = 'http://www.w3.org/2000/svg';
+const tip = document.getElementById('tip');
+
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function hover(node, html) {
+  node.addEventListener('mousemove', ev => {
+    tip.innerHTML = html; tip.style.display = 'block';
+    const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + 'px'; tip.style.top = (ev.clientY + 14) + 'px';
+  });
+  node.addEventListener('mouseleave', () => tip.style.display = 'none');
+}
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v || 1)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+function ticks(min, max, n = 5) {
+  const step = niceMax((max - min) / n), out = [];
+  for (let t = Math.ceil(min / step) * step; t <= max + 1e-9; t += step) out.push(+t.toFixed(6));
+  return out;
+}
+const short = v => Math.abs(v) >= 1000 ? (v / 1000).toLocaleString('en', { maximumFractionDigits: 1 }) + 'k' : String(v);
+
+/* Pearson r and least-squares fit */
+function corr(xs, ys) {
+  const n = xs.length; if (n < 3) return null;
+  const mx = mean(xs), my = mean(ys);
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+  if (!sxx || !syy) return null;
+  return { r: sxy / Math.sqrt(sxx * syy), slope: sxy / sxx, icept: my - (sxy / sxx) * mx, n };
+}
+/* |r| needed for two-sided p < 0.05: t = r sqrt(n-2)/sqrt(1-r^2). The table is indexed by n
+   (index 3 = n 3 = df 1 = 12.71); t crit ~ 2 from n 30. */
+function rCrit(n) { const t = n >= 30 ? 2.0 : [0,0,0,12.71,4.30,3.18,2.78,2.57,2.45,2.36,2.31,2.26,2.23,2.20,2.18,2.16,2.14,2.13,2.12,2.11,2.10,2.09,2.09,2.08,2.07,2.07,2.06,2.06,2.05,2.05][n] || 2.0; return t / Math.sqrt(t * t + n - 2); }
+function verdict(c, what) {
+  if (!c) return 'Not enough matches yet.';
+  const strength = Math.abs(c.r) < 0.2 ? 'no real' : Math.abs(c.r) < 0.4 ? 'a weak' : Math.abs(c.r) < 0.6 ? 'a moderate' : 'a strong';
+  const dir = c.r < 0 ? 'negative' : 'positive';
+  const sig = Math.abs(c.r) >= rCrit(c.n);
+  return `r = <b>${c.r.toFixed(2)}</b> over ${c.n} matches: ${strength} ${strength === 'no real' ? '' : dir + ' '}link. ` +
+    (sig ? `That is beyond what chance alone usually produces at this sample size (|r| ≥ ${rCrit(c.n).toFixed(2)}). ` :
+           `At ${c.n} matches it would take |r| ≥ ${rCrit(c.n).toFixed(2)} to rule out chance, so treat it as a hint. `) + what(c);
+}
+
+function scatter(host, pts, xl, yl, fit) {
+  host.innerHTML = '';
+  if (pts.length === 0) { host.innerHTML = '<div class="empty">Fills in as tracked matches are played.</div>'; return; }
+  const W = 520, H = 280, m = { l: 52, r: 14, t: 10, b: 38 };
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = 0, y1 = niceMax(Math.max(...ys) * 1.05);
+  const pad = (x1 - x0) * 0.08 || 1; x0 -= pad; x1 += pad;
+  const sx = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), sy = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}` }, host);
+  for (const t of ticks(y0, y1)) {
+    el('line', { x1: m.l, x2: W - m.r, y1: sy(t), y2: sy(t), stroke: css('--line') }, svg);
+    el('text', { x: m.l - 6, y: sy(t) + 4, 'text-anchor': 'end' }, svg).textContent = short(t);
+  }
+  for (const t of ticks(x0, x1, 5)) {
+    el('text', { x: sx(t), y: H - m.b + 16, 'text-anchor': 'middle' }, svg).textContent = short(t);
+  }
+  el('text', { x: (m.l + W - m.r) / 2, y: H - 4, 'text-anchor': 'middle' }, svg).textContent = xl;
+  const yt = el('text', { x: 12, y: (m.t + H - m.b) / 2, 'text-anchor': 'middle', transform: `rotate(-90 12 ${(m.t + H - m.b) / 2})` }, svg);
+  yt.textContent = yl;
+  if (fit) {
+    el('line', { x1: sx(x0), x2: sx(x1), y1: sy(fit.icept + fit.slope * x0), y2: sy(fit.icept + fit.slope * x1),
+      stroke: css('--muted'), 'stroke-dasharray': '4 4', 'stroke-width': 1.5 }, svg);
+  }
+  for (const p of pts) {
+    const c = el('circle', { cx: sx(p.x), cy: sy(p.y), r: 5.5, fill: p.color, 'fill-opacity': 0.85, stroke: css('--panel'), 'stroke-width': 1.5 }, svg);
+    hover(c, p.tip);
+  }
+}
+
+function render() {
+  const M = MATCHES, n = M.length;
+  const tracked = M.filter(r => r.tracked);
+  const wins = M.filter(r => r.myRank === 1).length;
+  /* a match joined late only counted the words after tracking began */
+  const withWords = M.filter(r => r.words != null && !r.joinedLate);
+  document.getElementById('lede').textContent =
+    `${n} matches from ${M[0]?.day ?? '—'} to ${M[n - 1]?.day ?? '—'}, ${wins} of them won. ` +
+    `${tracked.length} carry full per-match tracking (mode, settings, play time, stuns); the rest predate it and only have scores and word counts. Generated ${GENERATED}.`;
+
+  const tiles = [
+    ['Matches', fmt(n), `${tracked.length} fully tracked`],
+    ['Won', `${wins}/${n}`, pct(n ? wins / n : null)],
+    ['Average score', fmt(mean(M.map(r => r.myScore))), `best ${fmt(Math.max(...M.map(r => r.myScore)))}`],
+    ['Words per match', fmt1(mean(withWords.map(r => r.words))), `${withWords.length} matches counted`],
+    ['Share of party points', pct(mean(M.map(r => r.myShare).filter(x => x != null))), 'your score ÷ everyone\'s'],
+    ['Lead over 2nd', fmt(mean(M.map(r => r.myScore - (r.othersBest ?? 0)))), 'average margin'],
+  ];
+  document.getElementById('tiles').innerHTML = tiles.map(([k, v, s]) =>
+    `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+
+  /* score per match */
+  {
+    const host = document.getElementById('scores'); host.innerHTML = '';
+    const W = 1100, H = 300, m = { l: 52, r: 10, t: 10, b: 44 };
+    const ymax = niceMax(Math.max(...PLAYERS.map(p => p.score)) * 1.05);
+    const bw = (W - m.l - m.r) / n;
+    const sy = v => H - m.b - v / ymax * (H - m.t - m.b);
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}` }, host);
+    for (const t of ticks(0, ymax)) {
+      el('line', { x1: m.l, x2: W - m.r, y1: sy(t), y2: sy(t), stroke: css('--line') }, svg);
+      el('text', { x: m.l - 6, y: sy(t) + 4, 'text-anchor': 'end' }, svg).textContent = short(t);
+    }
+    M.forEach((r, i) => {
+      const x = m.l + i * bw;
+      const bar = el('rect', { x: x + bw * 0.18, width: bw * 0.64, y: sy(r.myScore), height: sy(0) - sy(r.myScore), rx: 2, fill: modeColor(r.mode) }, svg);
+      hover(bar, `<b>${r.match}</b> · ${r.character}<br>Your score ${fmt(r.myScore)} (#${r.myRank})<br>Mode: ${r.mode} <span style="color:var(--muted)">(${r.modeBasis})</span><br>Words ${fmt(r.words)}`);
+      for (const p of PLAYERS.filter(p => p.match === r.match && !p.me)) {
+        const d = el('circle', { cx: x + bw / 2, cy: sy(p.score), r: 4, fill: css('--other'), stroke: css('--panel'), 'stroke-width': 1 }, svg);
+        hover(d, `<b>${r.match}</b><br>Player ranked #${p.rank}: ${fmt(p.score)}`);
+      }
+      if (n <= 40 || i % Math.ceil(n / 40) === 0)
+        el('text', { x: x + bw / 2, y: H - m.b + 14, 'text-anchor': 'end', transform: `rotate(-40 ${x + bw / 2} ${H - m.b + 14})` }, svg).textContent = r.match;
+    });
+    const modes = [...new Set(M.map(r => r.mode))];
+    document.getElementById('modeLegend').innerHTML = modes.map(md => `<span><i style="background:${modeColor(md)}"></i>${md}</span>`).join('') +
+      `<span><i style="background:${css('--other')};border-radius:50%"></i>other players</span>`;
+  }
+
+  /* others vs words */
+  {
+    const pts = withWords.map(r => ({ x: r.othersTotal, y: r.words, color: modeColor(r.mode),
+      tip: `<b>${r.match}</b><br>Others combined ${fmt(r.othersTotal)}<br>Your words ${fmt(r.words)}` }));
+    const c = corr(pts.map(p => p.x), pts.map(p => p.y));
+    scatter(document.getElementById('othersWords'), pts, "Everyone else's combined score", 'Your words', c);
+    document.getElementById('othersWordsV').innerHTML = verdict(c, c =>
+      `The fitted line says every extra 10,000 points from the others goes with <b>${fmt1(c.slope * 10000)}</b> words for you.`);
+  }
+  {
+    const pts = M.filter(r => r.othersBest != null).map(r => ({ x: r.othersBest, y: r.myScore, color: modeColor(r.mode),
+      tip: `<b>${r.match}</b><br>Best rival ${fmt(r.othersBest)}<br>You ${fmt(r.myScore)}` }));
+    const c = corr(pts.map(p => p.x), pts.map(p => p.y));
+    scatter(document.getElementById('bestScore'), pts, 'Best other score', 'Your score', c);
+    document.getElementById('bestScoreV').innerHTML = verdict(c, c =>
+      `Each extra 1,000 points the best rival scores goes with <b>${fmt(c.slope * 1000)}</b> points for you.`);
+  }
+
+  /* mode table */
+  {
+    const modes = ['Safety', 'Boss', 'mixed', 'off', 'pre-modes', 'unrecorded'].filter(md => M.some(r => r.mode === md));
+    const row = (label, rs) => {
+      const w = rs.filter(r => r.words != null), s = rs.filter(r => r.wordsPerMin != null);
+      return `<tr><td class="l"><span class="pill" style="background:${modeColor(label)}">${label}</span></td><td>${rs.length}</td>` +
+        `<td>${rs.filter(r => r.tracked).length}</td><td>${fmt(mean(rs.map(r => r.myScore)))}</td><td>${fmt1(mean(w.map(r => r.words)))}</td>` +
+        `<td>${fmt1(mean(s.map(r => r.wordsPerMin)))}</td><td>${fmt(mean(rs.map(r => r.othersTotal)))}</td>` +
+        `<td>${fmt1(mean(rs.filter(r => r.stuns != null).map(r => r.stuns)))}</td><td>${fmt(mean(rs.filter(r => r.partyHpMin != null && r.partyHpMin >= 0).map(r => r.partyHpMin)))}</td></tr>`;
+    };
+    document.getElementById('modeTable').innerHTML =
+      '<tr><th class="l">Mode</th><th>Matches</th><th>Tracked</th><th>Avg score</th><th>Avg words</th><th>Words / min</th><th>Others combined</th><th>Stuns</th><th>Lowest party HP</th></tr>' +
+      modes.map(md => row(md, M.filter(r => r.mode === md))).join('');
+    const boss = M.filter(r => r.mode === 'Boss').length, safe = M.filter(r => r.mode === 'Safety').length;
+    document.getElementById('modeNote').textContent = (boss && safe)
+      ? `Compare tracked rows where you can: words per minute only exists for matches with a recorded play time, and older matches were played at slower key-delay settings.`
+      : boss
+      ? `No Safety match has been played yet, so there is nothing to compare against.`
+      : `No Boss match has been played yet, so there is nothing to compare against. Play some matches in each mode and this table fills in. Matches saved before tracking began don't say which mode they used, so they are listed as unrecorded. Keep the sliders the same while you do, or the settings will be compared instead of the modes.`;
+  }
+
+  /* delay vs speed, lost words */
+  scatter(document.getElementById('delaySpeed'),
+    tracked.filter(r => r.keyDelayMs != null && r.wordsPerMin != null).map(r => ({ x: r.keyDelayMs, y: r.wordsPerMin, color: modeColor(r.mode),
+      tip: `<b>${r.match}</b> · ${r.mode}<br>Key delay ${r.keyDelayMs} ms, jitter ${r.jitterMs}, reaction ${r.reactionMs}<br>${fmt1(r.wordsPerMin)} words/min${r.settingsChanged ? '<br>settings changed mid-match' : ''}` })),
+    'Key delay (ms)', 'Words per minute', null);
+  scatter(document.getElementById('lost'),
+    tracked.filter(r => r.targetsLost != null).map(r => ({ x: r.othersTotal, y: r.targetsLost, color: modeColor(r.mode),
+      tip: `<b>${r.match}</b><br>${r.targetsLost} words lost (${fmt(r.charsLost)} keys wasted)<br>Others combined ${fmt(r.othersTotal)}` })),
+    "Everyone else's combined score", 'Words lost', null);
+
+  /* table */
+  document.getElementById('tableNote').textContent =
+    'Newest first. Minutes is play time. Blank means the match was saved before that was measured.';
+  const cols = [['match', 'Match', 'l'], ['character', 'Character', 'l'], ['mode', 'Mode', 'l'], ['myRank', 'Rank'], ['myScore', 'Score'],
+    ['othersTotal', 'Others'], ['othersBest', 'Best rival'], ['words', 'Words'], ['durationMin', 'Minutes'], ['wordsPerMin', 'Words/min'],
+    ['keyDelayMs', 'Delay ms'], ['jitterMs', 'Jitter ±ms'], ['reactionMs', 'Reaction ms'], ['verifyKeys', 'Wait/letter'], ['mgcGain', 'MGC'], ['stuns', 'Stuns'], ['targetsLost', 'Lost']];
+  const cell = (r, k) => {
+    const v = r[k];
+    if (k === 'mode') return `<span class="pill" style="background:${modeColor(v)}">${v}</span>`;
+    if (v == null) return '';
+    if (typeof v === 'boolean') return v ? 'yes' : 'no';
+    if (typeof v === 'number') return k === 'durationMin' || k === 'wordsPerMin' ? fmt1(v) : fmt(v);
+    return String(v).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+  };
+  document.getElementById('matchTable').innerHTML =
+    '<tr>' + cols.map(([, h, a]) => `<th class="${a || ''}">${h}</th>`).join('') + '</tr>' +
+    [...M].reverse().map(r => '<tr>' + cols.map(([k, , a]) => `<td class="${a || ''}">${cell(r, k)}</td>`).join('') + '</tr>').join('');
+}
+render();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+</script>
+</body>
+</html>

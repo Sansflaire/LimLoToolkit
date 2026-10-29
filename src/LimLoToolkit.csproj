@@ -58,6 +58,8 @@
   -->
   <ItemGroup>
     <EmbeddedResource Include="Data\aggro-seed.json" LogicalName="LimLoToolkit.aggro-seed.json" />
+    <!-- The Keybound Brawler match report page; the tool fills in the player's matches. -->
+    <EmbeddedResource Include="Resources\keybound-report.html" LogicalName="LimLoToolkit.keybound-report.html" />
   </ItemGroup>
 
   <ItemGroup>

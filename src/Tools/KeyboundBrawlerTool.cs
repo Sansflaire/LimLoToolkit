@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 
 using Dalamud.Bindings.ImGui;
 
@@ -189,6 +190,7 @@ public sealed class KeyboundBrawlerTool : ITool
 
         DrawControl();
         DrawResults();
+        DrawReport();
         DrawLive();
         DrawSettings();
     }
@@ -282,6 +284,46 @@ public sealed class KeyboundBrawlerTool : ITool
         UiHelpers.HelpMarker(
             $"Every finished match is saved to {_scores.HistoryPath}, with your speed, targeting " +
             $"mode and settings for it. Nothing is ever deleted ({_scores.SavedThisSession} saved this session).");
+        ImGui.Spacing();
+    }
+
+    private volatile string? _reportStatus;
+    private volatile bool _reportBusy;
+
+    /// <summary>
+    /// "Open match report": builds a web page of every saved match (speed, modes, settings, how the
+    /// other players' scores move yours) and opens it in the browser. Built off the game thread —
+    /// it only reads the history file.
+    /// </summary>
+    private void DrawReport()
+    {
+        UiHelpers.SectionHeader("Match report");
+        if (ImGui.Button(_reportBusy ? "Building…###limlo-keybound-report" : "Open match report###limlo-keybound-report") && !_reportBusy)
+        {
+            _reportBusy = true;
+            _reportStatus = null;
+            string history = _scores.HistoryPath;
+            Task.Run(() =>
+            {
+                try
+                {
+                    var path = KeyboundReport.Write(history);
+                    KeyboundReport.Open(path);
+                    _reportStatus = $"Opened {path}";
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.Warning($"[Keybound] report failed: {ex.Message}");
+                    _reportStatus = $"Couldn't build the report: {ex.Message}";
+                }
+                finally { _reportBusy = false; }
+            });
+        }
+        UiHelpers.HelpMarker(
+            "Opens a page in your browser with every match you've saved: your score and words per " +
+            "match, Safety against Boss, speed against your settings, and how the other players' " +
+            "scores affect yours. It is a file on your computer; nothing is uploaded.");
+        if (_reportStatus is { } rs) UiHelpers.Muted(rs);
         ImGui.Spacing();
     }
 
