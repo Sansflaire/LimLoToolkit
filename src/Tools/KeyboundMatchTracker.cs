@@ -67,8 +67,12 @@ internal sealed class KeyboundMatchTracker
     private Settings _settingsNow;
     private bool _settingsChanged;
 
-    public void Begin(KeyboundTyper typer, bool joinedLate)
+    private int _mgcAtStart = -1;
+
+    /// <param name="mgc">MGC held as the match starts, or -1 if unknown.</param>
+    public void Begin(KeyboundTyper typer, bool joinedLate, int mgc)
     {
+        _mgcAtStart = mgc;
         long now = Environment.TickCount64;
         Active = true;
         _joinedLate = joinedLate;
@@ -167,7 +171,8 @@ internal sealed class KeyboundMatchTracker
     /// The finished match's statistics, and the end of tracking it. Null when nothing was tracked.
     /// <paramref name="typer"/> supplies the session counters the match's share is taken from.
     /// </summary>
-    public object? TakeResult(KeyboundTyper typer)
+    /// <param name="mgc">MGC held now, as the match is saved, or -1 if unknown.</param>
+    public object? TakeResult(KeyboundTyper typer, int mgc)
     {
         if (!Active) return null;
         Active = false;
@@ -207,6 +212,10 @@ internal sealed class KeyboundMatchTracker
             stuns = _stuns,
             stunSec = Math.Round(_stunMs / 1000.0, 1),
             hudScore = _score,
+            // MGC on the way in and as results are saved. Whether the reward has landed by the
+            // save is not yet known, so the per-match gain is the next match's start minus this one's.
+            mgcAtStart = _mgcAtStart,
+            mgcAtSave = mgc,
             partyHpMin = _hpMin == int.MaxValue ? -1 : _hpMin,
             partyHpEnd = _hpLast,
             partyHpMax = _hpMax,

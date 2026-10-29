@@ -96,7 +96,7 @@ public sealed class KeyboundBrawlerTool : ITool
         // results are taken 3–7 s BEFORE the client leaves 1359, and restarting then would track
         // a phantom match through the lobby.
         if (_inMatchInstance && (!wasInMatch || (resumed && !_match.Active)))
-            _match.Begin(_typer, joinedLate: resumed);
+            _match.Begin(_typer, joinedLate: resumed, _tokens.Count);
 
         // "Always enable when minigame starts": arm on the way IN to the match instance, so a
         // Stop pressed during the match still sticks until the next one. A plugin reload
@@ -122,7 +122,7 @@ public sealed class KeyboundBrawlerTool : ITool
         if (now - _minigameSeenAt < ScoreWindowMs && now >= _nextScoreAt)
         {
             _nextScoreAt = now + ScoreRefreshMs;
-            _scores.Refresh(_typer.WordsSubmitted, () => _match.TakeResult(_typer));
+            _scores.Refresh(_typer.WordsSubmitted, () => _match.TakeResult(_typer, _tokens.Count));
         }
     }
 
