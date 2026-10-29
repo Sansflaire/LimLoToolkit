@@ -93,6 +93,8 @@ internal sealed class KeyboundTyper
     private long _nextActionAt;
     private bool _backspaceViaKeyDown;
     private bool _submitRetried;
+    /// <summary>The current word's last-call submit is already counted (an Enter retry re-enters that branch).</summary>
+    private bool _lastCallCounted;
     private int _consecutiveFailures;
     private bool _flushTried;
     private int _wordFailures;
@@ -167,6 +169,7 @@ internal sealed class KeyboundTyper
         _firstCharTries = 0;
         _openAttempts = 0;
         _submitRetried = false;
+        _lastCallCounted = false;
     }
 
     /// <summary>Framework tick. Reads the UI every frame (cheap) and acts only while armed and in play.</summary>
@@ -218,7 +221,7 @@ internal sealed class KeyboundTyper
             if (_pending?.Kind != PendingKind.Submit)
             {
                 Plugin.Log.Information($"[Keybound] {gaze.Name} about to fire — submitting '{typed}' as-is");
-                LastCallSubmits++;
+                if (!_lastCallCounted) { _lastCallCounted = true; LastCallSubmits++; }
                 Submit(typed, now);
             }
             return;

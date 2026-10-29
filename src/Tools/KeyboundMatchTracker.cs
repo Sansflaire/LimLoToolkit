@@ -63,6 +63,8 @@ internal sealed class KeyboundMatchTracker
     private int _lastWords;
     private Settings? _settingsStart;
     private Settings _settingsEnd;
+    /// <summary>The sliders as of the last tick, typing or not — saved when the typer never typed.</summary>
+    private Settings _settingsNow;
     private bool _settingsChanged;
 
     public void Begin(KeyboundTyper typer, bool joinedLate)
@@ -90,6 +92,7 @@ internal sealed class KeyboundMatchTracker
     public void Tick(KeyboundTyper typer, Configuration config)
     {
         if (!Active) return;
+        _settingsNow = Settings.Of(config);
         long now = Environment.TickCount64;
         long dt = Math.Clamp(now - _lastTick, 0, 1000);
         _lastTick = now;
@@ -188,8 +191,9 @@ internal sealed class KeyboundMatchTracker
             mode,
             modeSec = new { safety = Math.Round(_modeMs[0] / 1000.0, 1), boss = Math.Round(_modeMs[1] / 1000.0, 1) },
             modeWords = new { safety = _modeWords[0], boss = _modeWords[1] },
-            settingsAtStart = Set(_settingsStart),
-            settingsAtEnd = Set(_settingsStart is null ? null : _settingsEnd),
+            // Key delay, jitter and reaction, always saved: as typed with, or as set when it never typed.
+            settingsAtStart = Set(_settingsStart ?? _settingsNow),
+            settingsAtEnd = Set(_settingsStart is null ? _settingsNow : _settingsEnd),
             settingsChanged = _settingsChanged,
             words = now.Words - _base.Words,
             chars = now.Chars - _base.Chars,

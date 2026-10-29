@@ -100,4 +100,5 @@ on `Character.ContentId` while the players are around and cached to
 `keybound-player-names.json`. Read through `ReadProcessMemory`, so a wrong guess cannot crash.
 
 The tool reads it only while the minigame is on screen and for two minutes after, and appends
-each new result to `keybound-history.jsonl` (newest 50 kept).
+each new result to `keybound-history.jsonl` — append-only, every match kept, with
+`KeyboundMatchTracker`'s per-match statistics under `stats`.

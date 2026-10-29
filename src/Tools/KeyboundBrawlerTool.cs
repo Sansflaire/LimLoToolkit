@@ -86,8 +86,10 @@ public sealed class KeyboundBrawlerTool : ITool
         _inMatchInstance = Plugin.ClientState.TerritoryType == MatchTerritory;
 
         // A new match's statistics start on the way in. Loaded (or switched on) part-way through
-        // one, the stats are still kept, flagged as joined late.
-        if (_inMatchInstance && (!wasInMatch || !_match.Active))
+        // one, the stats are still kept, flagged as joined late. Not merely "tracker inactive":
+        // results are taken 3–7 s BEFORE the client leaves 1359, and restarting then would track
+        // a phantom match through the lobby.
+        if (_inMatchInstance && (!wasInMatch || (resumed && !_match.Active)))
             _match.Begin(_typer, joinedLate: resumed);
 
         // "Always enable when minigame starts": arm on the way IN to the match instance, so a
