@@ -46,6 +46,13 @@ public interface ITool : IDisposable
     /// </summary>
     void DrawOverlay() { }
 
+    /// <summary>
+    /// Called once on the game thread when the user switches this tool off in Settings. The host
+    /// stops ticking a disabled tool, so anything that changed game state must put it back here.
+    /// Default: do nothing.
+    /// </summary>
+    void OnDisabled() { }
+
     /// <summary>Default: nothing to release.</summary>
     void IDisposable.Dispose() { }
 }

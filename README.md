@@ -21,6 +21,7 @@ Then find **LimLo Toolkit** in `/xlplugins` and install it.
 | `/limlo` | Toggle the toolkit window |
 | `/limlocfg` | Open settings |
 | `/limlo brawl [on\|off]` | Start or stop Keybound Brawler typing; no argument toggles. Works from a macro |
+| `/limlo solo [on\|off]` | Switch Solo Mode on or off; no argument toggles. Works from a macro |
 
 **Every tool starts switched off.** A fresh install opens on an empty window —
 go to Settings, turn on the tools you want, and they appear in the sidebar.
@@ -42,6 +43,7 @@ on stays on.
 | Mob Viewer | Browse every mob with confirmed detection values: how it detects you, its range and cone, level, HP, hitbox, where it lives, and the underlying game data. Any mob can be hidden. |
 | Actually Mute | Muting someone in-game does not silence them — the game still prints their name and swaps the text for "(This message is from a muted character.)". This deletes that line completely, so a muted character leaves no trace in chat. Only lines whose entire text is that placeholder are removed; nothing else in chat is touched and your mute list is never modified. |
 
+| Solo Mode | For when you are not being social: hides other players, their pets and chocobos, minions and mounts, and turns off their spell effects and sound effects, so crowded places run faster. Each part has its own checkbox, party members can be kept visible, and characters reappear inside duties unless you say otherwise. The effects and sounds are the game's own settings — your values are saved first and put back when Solo Mode is switched off, even after a crash. Toggle it with `/limlo solo`. |
 | Keybound Brawler | Plays the Gold Saucer's Keybound Brawler typing minigame for you: reads the enemy words and types them, one real key press at a time, submitting each with Enter. Goes for the wall prompt and casting enemies first, waits out the "don't type" casts so you don't get stunned, and shows everyone's score from the last match (the game only shows yours). Only types after you press Start (in its panel, in the small window that appears during a match, or with `/limlo brawl`), or on entering a match if you switch on "Always enable when minigame starts". |
 
 **World overlays** (Settings → World Overlays)

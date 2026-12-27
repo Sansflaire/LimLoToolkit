@@ -100,6 +100,44 @@ public sealed class Configuration : IPluginConfiguration
     /// </summary>
     public bool SuppressMutedCharacterMessages { get; set; } = true;
 
+    // --- Solo Mode ---
+    // The tool's own on/off switch in Settings is the master gate; these pick what it hides.
+
+    /// <summary>Solo Mode: hide other players' character models and nameplates.</summary>
+    public bool SoloHidePlayers { get; set; } = true;
+
+    /// <summary>Solo Mode: hide other players' battle pets and chocobo companions.</summary>
+    public bool SoloHidePets { get; set; } = true;
+
+    /// <summary>Solo Mode: hide other players' minions.</summary>
+    public bool SoloHideMinions { get; set; } = true;
+
+    /// <summary>Solo Mode: hide other players' mounts.</summary>
+    public bool SoloHideMounts { get; set; } = true;
+
+    /// <summary>Solo Mode: set the game's battle-effect options for others (and party) to Show None.</summary>
+    public bool SoloHideEffects { get; set; } = true;
+
+    /// <summary>Solo Mode: set the game's other-PC (and party) sound-effect volumes to 0.</summary>
+    public bool SoloMuteSounds { get; set; } = true;
+
+    /// <summary>Solo Mode: leave party members, their pets/minions/mounts, effects and sounds alone.</summary>
+    public bool SoloKeepPartyVisible { get; set; } = false;
+
+    /// <summary>
+    /// Solo Mode: keep hiding characters inside duties. Off by default, matching the long-standing
+    /// Visibility plugin, which never hides inside duties unless the territory is whitelisted.
+    /// The effect and sound options apply everywhere regardless.
+    /// </summary>
+    public bool SoloInDuties { get; set; } = false;
+
+    /// <summary>
+    /// Solo Mode: the player's own values of every game option it changed, keyed by option name,
+    /// so a crash or reload can never strand them on "Show None" / volume 0. Emptied as each one is
+    /// put back.
+    /// </summary>
+    public Dictionary<string, uint> SoloSavedGameOptions { get; set; } = new();
+
     // --- Keybound Brawler ---
     // Whether it is typing is deliberately NOT here: every load starts stopped.
 

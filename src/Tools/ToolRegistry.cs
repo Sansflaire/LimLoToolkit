@@ -17,6 +17,9 @@ public sealed class ToolRegistry : IDisposable
     private readonly List<ITool> _tools = new();
     private readonly Configuration _config;
 
+    /// <summary>Ids that were enabled on the last tick, so a switch-off can be noticed.</summary>
+    private readonly HashSet<string> _wasEnabled = new();
+
     /// <summary>Held so training data can be flushed on unload.</summary>
     private readonly AggroLearningStore _aggroStore;
 
@@ -39,6 +42,7 @@ public sealed class ToolRegistry : IDisposable
 #endif
         Register(new MobViewerTool(config, store));
         Register(new ActuallyMuteTool(config));
+        Register(new SoloModeTool(config));
         Register(new KeyboundBrawlerTool(config));
 
         Register(new CharacterInfoTool());
@@ -75,7 +79,23 @@ public sealed class ToolRegistry : IDisposable
         foreach (var tool in _tools)
         {
             if (!_config.IsToolEnabled(tool.Id))
+            {
+                if (_wasEnabled.Remove(tool.Id))
+                {
+                    try
+                    {
+                        tool.OnDisabled();
+                    }
+                    catch (Exception ex)
+                    {
+                        Plugin.Log.Error(ex, $"Tool '{tool.Id}' threw while switching off.");
+                    }
+                }
+
                 continue;
+            }
+
+            _wasEnabled.Add(tool.Id);
 
             try
             {

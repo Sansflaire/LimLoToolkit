@@ -32,6 +32,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IChatGui                ChatGui         { get; private set; } = null!;
     [PluginService] internal static IGameGui                GameGui         { get; private set; } = null!;
     [PluginService] internal static IPlayerState            PlayerState     { get; private set; } = null!;
+    [PluginService] internal static IGameConfig             GameConfig      { get; private set; } = null!;
 
     public const string DisplayName   = "LimLo Toolkit";
     public const string CommandMain   = "/limlo";
@@ -88,7 +89,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandMain, new CommandInfo(OnMainCommand)
         {
-            HelpMessage = $"Toggle the {DisplayName} window. {CommandMain} brawl [on|off] starts or stops Keybound Brawler typing.",
+            HelpMessage = $"Toggle the {DisplayName} window. {CommandMain} brawl [on|off] starts or stops Keybound Brawler typing. {CommandMain} solo [on|off] toggles Solo Mode.",
         });
         CommandManager.AddHandler(CommandConfig, new CommandInfo(OnConfigCommand)
         {
@@ -145,6 +146,23 @@ public sealed class Plugin : IDalamudPlugin
         {
             if (_tools.FindById("keybound-brawler") is KeyboundBrawlerTool brawl)
                 brawl.RunCommand(parts.Length > 1 ? parts[1].Trim() : string.Empty);
+            return;
+        }
+
+        // Solo Mode is the tool's own enabled switch, so a macro can flip it on arriving in a
+        // crowded city and off again before meeting friends.
+        if (verb == "solo")
+        {
+            var arg = parts.Length > 1 ? parts[1].Trim() : string.Empty;
+            var on  = arg switch
+            {
+                "on"  => true,
+                "off" => false,
+                _     => !_config.IsToolEnabled(SoloModeTool.ToolId),
+            };
+            _config.SetToolEnabled(SoloModeTool.ToolId, on);
+            SaveConfig();
+            ChatGui.Print($"[{DisplayName}] Solo Mode {(on ? "on" : "off")}.");
             return;
         }
 
